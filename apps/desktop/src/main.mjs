@@ -593,7 +593,9 @@ async function openContent(ready, installed) {
   // The web page can request plan status before the splash hands off to it.
   planFrontendURL = planRuntimeURL === ready.url ? ready.url : undefined;
   nextView.setBackgroundColor(currentChromeBackground());
-  nextView.setVisible(false);
+  // On macOS a hidden WebContentsView can stall script loading until shown.
+  // Keep the splash on other platforms, but let macOS load in the foreground.
+  if (process.platform !== 'darwin') nextView.setVisible(false);
   const content = nextView.webContents;
   if (WINDOWS) {
     contentZoom.attach(content);
@@ -621,7 +623,7 @@ async function openContent(ready, installed) {
   content.on('will-redirect', restrict);
   content.on('will-attach-webview', event => event.preventDefault());
   content.on('render-process-gone', () => status({ phase: 'error', step: null, message: t('pageGone') }));
-  // Mount and size while hidden so Next.js hydrates at the real viewport width without flashing white.
+  // Mount and size before navigation so Next.js hydrates at the real viewport width.
   window.contentView.addChildView(nextView);
   layout();
   // Load the canonical chat route directly; the Next.js root redirects to it.
