@@ -31,7 +31,7 @@ export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
 unset OPEN_DEEPTUTOR_SIGNING_KEY APPLE_SIGNING_IDENTITY
 export DEEPTUTOR_SOURCE="$root"
 desktop="$root/apps/desktop"
-cache="$desktop/.local/personal"
+cache="$HOME/.local/share/deeptutor-plan"
 mkdir -p "$cache"
 if [[ ! -x "$cache/tools/bin/uv" ]]; then
   uv venv "$cache/tools"
@@ -39,7 +39,10 @@ if [[ ! -x "$cache/tools/bin/uv" ]]; then
 fi
 export PATH="$cache/tools/bin:$PATH"
 # Work on a fresh copy. Upstream's --new-key writes its public key into assets.
-stage=$(mktemp -d "$cache/stage.XXXXXX")
+# Documents file providers may add FinderInfo to .app during codesign.
+mkdir -p "$HOME/Applications/.tmp"
+stage=$(mktemp -d "$HOME/Applications/.tmp/deeptutor-plan.XXXXXX")
+trap 'cd "$root"; python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$stage"' EXIT
 git archive HEAD apps/desktop LICENSE | tar xf - -C "$stage"
 cd "$stage/apps/desktop"
 mkdir .local
@@ -90,8 +93,8 @@ if [[ ! -e "$cache/signing-private.pem" ]]; then
 fi
 npm run smoke -- --target macos-arm64
 npm run package -- --target macos-arm64
-dest="$desktop/out/personal-$(git -C "$root" rev-parse --short HEAD)"
-mkdir -p "$desktop/out"
+dest="$HOME/Applications/DeepTutor Builds/personal-$(git -C "$root" rev-parse --short HEAD)"
+mkdir -p "$HOME/Applications/DeepTutor Builds"
 if [[ -e "$dest" ]]; then dest="$dest-$(date +%Y%m%d%H%M%S)"; fi
 mv out "$dest"
 echo "Build output: $dest"
