@@ -45,7 +45,8 @@ cd "$stage/apps/desktop"
 mkdir .local
 mkdir -p "$desktop/.local/macos-arm64"
 ln -s "$desktop/.local/macos-arm64" .local/macos-arm64
-python3 - <<'PY'
+python3 - "$(git -C "$root" rev-list --count HEAD)" <<'PY'
+import sys
 from pathlib import Path
 def patch(file, before, after):
     path = Path(file)
@@ -59,6 +60,12 @@ patch("scripts/lib/stage.mjs", "name: 'Open DeepTutor', appBundleId: 'org.deeptu
       "name: 'DeepTutor Plan', appBundleId: 'local.deeptutor.personal-plan'")
 patch("scripts/lib/macos.mjs", "path.join(built, 'Open DeepTutor.app')", "path.join(built, 'DeepTutor Plan.app')")
 patch("scripts/lib/macos.mjs", "path.join(dmgStage, 'Open DeepTutor.app')", "path.join(dmgStage, 'DeepTutor Plan.app')")
+# Include a monotonic local revision in the signed manifest. Keep the upstream
+# version comparison, signature checks and failed-upgrade fallback intact.
+patch("scripts/seal-runtime.mjs", "const manifest = {", "const manifest = { personalRevision: %d," % int(sys.argv[1]))
+patch("src/bundles.mjs", "  return false;\n}\n\n/**\n * Decide what boot()",
+      "  return candidate.coreVersion === current.coreVersion && "
+      "(candidate.personalRevision ?? 0) > (current.personalRevision ?? 0);\n}\n\n/**\n * Decide what boot()")
 PY
 npm ci --no-audit --no-fund
 npm run check
